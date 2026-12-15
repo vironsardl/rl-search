@@ -83,3 +83,7 @@ Text inside images (OCR), searching another app's menus, mail, calendar and cont
 3. Installed copies find it within a day, or at once from Settings, Updates.
 
 One-time setup: add the repository secrets `TAURI_SIGNING_PRIVATE_KEY` (contents of the private key file made by `npx @tauri-apps/cli@2 signer generate`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (empty if none). Keep a backup of that key: without it, installed copies cannot update.
+
+## License
+
+MIT. Free to use, change and share. See `LICENSE`.
