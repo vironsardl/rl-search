@@ -19,11 +19,13 @@ jobs:
       - name: Test
         run: cargo test --workspace
       - name: Release notes
+        id: notes
         shell: bash
         run: |
           v="${GITHUB_REF_NAME#v}"
           awk -v v="$v" '$0 ~ "^## \\[?"v"\\]?" {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "Release $v" > notes.md
+          { echo "body<<NOTES_EOF"; cat notes.md; echo "NOTES_EOF"; } >> "$GITHUB_OUTPUT"
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -32,6 +34,6 @@ jobs:
           projectPath: src-tauri
           tagName: ${{ github.ref_name }}
           releaseName: rl_search ${{ github.ref_name }}
-          releaseBody: See the notes below.
+          releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
-          uploadUpdaterJson: true
+          includeUpdaterJson: true
