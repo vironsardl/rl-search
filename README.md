@@ -2,7 +2,15 @@
 
 Spotlight-style search for Windows, written in Rust with Tauri 2. See `PLAN.md` for the feature comparison with macOS.
 
-## Run
+## Install
+
+1. Download `rl_search_x.y.z_x64-setup.exe` from the [latest release](https://github.com/vironsardl/rl-search/releases/latest).
+2. Run it. Windows may show "Windows protected your PC" because the installer is not code-signed yet. Choose **More info**, then **Run anyway**.
+3. Press **Alt+Space** to search. rl_search starts with Windows and updates itself from Settings, Updates.
+
+Windows 10 or 11, 64-bit.
+
+## Run from source
 
 ```powershell
 cargo run --release -p rl_search
