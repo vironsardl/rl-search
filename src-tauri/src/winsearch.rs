@@ -105,6 +105,10 @@ mod tests {
     #[test]
     fn index_answers() {
         // Needs the Windows Search service; any result list, even empty, is fine.
+        // CI runners do not run that service.
+        if std::env::var_os("CI").is_some() {
+            return;
+        }
         search("windows").expect("Windows Search query failed");
     }
 }
