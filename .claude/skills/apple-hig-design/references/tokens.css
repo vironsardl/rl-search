@@ -1,0 +1,102 @@
+/*
+  rl_search design tokens, derived from the Apple HIG skill (see ../SKILL.md).
+  Drop-in reference: copy values into ui/style.css :root when touching a rule.
+  Values marked (HIG) come from Apple's guidelines; (project) are this app's own choices.
+  Contrast ratios were computed with the WCAG formula against the stated background.
+*/
+
+:root {
+  /* Surfaces */
+  --bg: rgb(240, 241, 245);          /* window fill over acrylic */
+  --edge: rgba(0, 0, 0, .3);
+  --glow: rgba(255, 255, 255, .55);
+  --line: rgba(0, 0, 0, .14);        /* separator */
+  --chip: rgba(0, 0, 0, .08);        /* quiet control fill */
+
+  /* Foreground */
+  --text: #1d1d1f;                   /* 14.9:1 on --bg */
+  --dim: #66666b;                    /* 5.06:1 on --bg (was #6e6e73 at 4.49:1, under 4.5) */
+  --accent: #0a66d8;                 /* white on it: 5.38:1 */
+  --on-accent: #fff;
+  --on-accent-dim: rgba(255, 255, 255, .88);
+  --danger: #d70015;                 /* destructive text and icons; always pair with a word or icon */
+  --focus-ring: color-mix(in srgb, var(--accent) 70%, transparent);
+
+  /* Type (HIG macOS: body 13, minimum 10; no weights under 400) */
+  --font: "Segoe UI Variable Text", "Segoe UI", "Leelawadee UI", sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", "Leelawadee UI", sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, monospace;
+  --fs-hero: 24px;      /* search input, calculator answer (project) */
+  --fs-title: 15px;     /* HIG Title 3 */
+  --fs-body: 13px;      /* HIG Body */
+  --fs-callout: 12px;   /* HIG Callout */
+  --fs-note: 11px;      /* HIG Subheadline; smallest allowed */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+
+  /* Space, 4 px grid (project) */
+  --s1: 4px;  --s2: 8px;  --s3: 12px;  --s4: 16px;  --s5: 24px;
+  --row-h: 44px;        /* list row (project); HIG macOS control default 28, min 20 */
+  --hit-min: 28px;      /* HIG macOS default control size */
+
+  /* Corner radii, concentric (project) */
+  --r-window: 32px;
+  --r-row: 14px;        /* row inside 10 px inset */
+  --r-menu: 8px;
+  --r-item: 5px;        /* menu item = menu radius minus 4 px padding, rounded */
+  --r-control: 6px;
+  --r-round: 50%;
+
+  /* Motion (project; HIG says brief, purposeful, cancelable) */
+  --t-fast: 120ms;      /* hover, press, color change */
+  --t-base: 180ms;      /* fade, show/hide of small elements */
+  --t-slow: 260ms;      /* panels, preview pane */
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+  --ease-in: cubic-bezier(.4, 0, 1, 1);
+
+  /* Elevation, for floating things only (menus, popovers) */
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, .35);
+
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: rgb(30, 30, 34);
+    --edge: rgba(255, 255, 255, .28);
+    --glow: rgba(255, 255, 255, .06);
+    --line: rgba(255, 255, 255, .11);
+    --chip: rgba(255, 255, 255, .12);
+    --text: #f2f2f4;
+    --dim: #a1a1a8;                 /* 6.47:1 on --bg */
+    --accent: #0a84ff;              /* 4.55:1 on --bg: fine for icons and large text */
+    --accent-fill: #0a6fe0;         /* selected-row fill; white on it: 4.81:1 (white on #0a84ff is only 3.65:1) */
+    --danger: #ff453a;
+  }
+}
+
+/* Selected row: use --accent-fill when defined, else --accent */
+/* #list li.sel { background: var(--accent-fill, var(--accent)); color: var(--on-accent); } */
+
+/* Keyboard focus: ring for fields and buttons, highlight for list rows (HIG focus guidance) */
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+#q:focus-visible { outline: none; }          /* the search field is always focused; no ring needed */
+
+/* Press state: every custom button needs one (HIG) */
+button:active { transform: scale(.97); }
+
+/* Accessibility media queries, none of which exist in ui/style.css yet */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 1ms !important; animation-duration: 1ms !important; }
+  button:active { transform: none; }
+}
+@media (prefers-contrast: more) {
+  :root { --line: rgba(0, 0, 0, .45); --dim: #4a4a4f; --edge: rgba(0, 0, 0, .6); }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root { --line: rgba(255, 255, 255, .45); --dim: #c8c8cf; --edge: rgba(255, 255, 255, .6); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #menu { backdrop-filter: none; }
+}

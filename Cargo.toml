@@ -1,0 +1,13 @@
+[workspace]
+members = ["crates/core", "src-tauri"]
+resolver = "2"
+
+[profile.release]
+lto = "thin"
+strip = true
+
+# Ranking runs on every keystroke, so keep it fast in dev builds too.
+[profile.dev.package.rl_search_core]
+opt-level = 2
+[profile.dev.package.nucleo-matcher]
+opt-level = 3
