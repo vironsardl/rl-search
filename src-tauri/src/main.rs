@@ -20,6 +20,7 @@ use tauri::tray::TrayIconBuilder;
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State, WebviewWindow, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_updater::UpdaterExt;
 
 use search::{Item, Sources};
 use store::{Settings, Store};
@@ -551,6 +552,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     tray.build(app)?;
 
+    watch_updates(app.handle().clone());
+
     // Show once on a normal start, so the user sees it is running.
     if !std::env::args().any(|a| a == "--hidden") {
         show(app.handle());
@@ -558,10 +561,60 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
+#[tauri::command]
+fn app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
+#[derive(Serialize, Clone)]
+struct UpdateInfo {
+    current: String,
+    version: String,
+    notes: String,
+}
+
+/// Ask the release feed for a newer version. The only place besides currency rates that uses the network.
+async fn find_update(app: &AppHandle) -> Result<Option<tauri_plugin_updater::Update>, String> {
+    app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())
+}
+
+fn info(u: &tauri_plugin_updater::Update) -> UpdateInfo {
+    UpdateInfo { current: u.current_version.clone(), version: u.version.clone(), notes: u.body.clone().unwrap_or_default() }
+}
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
+    Ok(find_update(&app).await?.as_ref().map(info))
+}
+
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    let update = find_update(&app).await?.ok_or("Already up to date")?;
+    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+    app.restart()
+}
+
+/// At start (after the login rush) and then daily, tell the page when a newer version exists.
+fn watch_updates(app: AppHandle) {
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_secs(45));
+        loop {
+            let core = app.state::<Arc<Core>>().inner().clone();
+            if core.sources.store.settings().auto_update {
+                if let Ok(Some(u)) = tauri::async_runtime::block_on(find_update(&app)) {
+                    let _ = app.emit("update-available", info(&u));
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_secs(24 * 3600));
+        }
+    });
+}
+
 fn main() {
     let result = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri::plugin::Builder::<tauri::Wry>::new("navigation-guard")
                 .on_navigation(|_, url| url.host_str() == Some("tauri.localhost"))
@@ -606,6 +659,9 @@ fn main() {
             clear_data,
             get_settings,
             save_settings,
+            check_update,
+            install_update,
+            app_version,
             status,
             open_plugins_folder,
             resize,

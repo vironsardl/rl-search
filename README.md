@@ -70,8 +70,16 @@ Create a folder in the plugins folder (Settings, Open plugins folder) with a `pl
 
 ## Data
 
-Stored in `%APPDATA%\com.rlsearch.app`. Clipboard history is off until you turn it on. Copies marked private by password managers are skipped. The only automatic network request downloads currency rates, and Settings can turn it off.
+Stored in `%APPDATA%\com.rlsearch.app`. Clipboard history is off until you turn it on. Copies marked private by password managers are skipped. Two automatic network requests exist, and Settings can turn each off: currency rates, and a daily check for a new version on GitHub (no personal data is sent). The saved file index (`index.snap`) lists your file names and stays on this PC.
 
 ## Not done yet
 
 Text inside images (OCR), searching another app's menus, mail, calendar and contacts, a weather card, an offline dictionary, and AI features.
+
+## Releasing
+
+1. Put the notes for the new version at the top of `CHANGELOG.md` under `## x.y.z`, and bump `version` in `src-tauri/tauri.conf.json`.
+2. `git tag vx.y.z && git push --tags`. The workflow builds the installer, signs it and publishes the release with `latest.json`.
+3. Installed copies find it within a day, or at once from Settings, Updates.
+
+One-time setup: add the repository secrets `TAURI_SIGNING_PRIVATE_KEY` (contents of the private key file made by `npx @tauri-apps/cli@2 signer generate`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (empty if none). Keep a backup of that key: without it, installed copies cannot update.

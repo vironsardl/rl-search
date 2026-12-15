@@ -28,6 +28,8 @@ pub struct Settings {
     pub clipboard_excluded_apps: Vec<String>,
     pub autostart: bool,
     pub currency_online: bool,
+    /// Look for a new version at start and once a day.
+    pub auto_update: bool,
 }
 
 impl Default for Settings {
@@ -43,6 +45,7 @@ impl Default for Settings {
             clipboard_excluded_apps: vec!["keepass.exe".into(), "keepassxc.exe".into(), "1password.exe".into(), "bitwarden.exe".into()],
             autostart: true,
             currency_online: true,
+            auto_update: true,
         }
     }
 }

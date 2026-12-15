@@ -31,6 +31,14 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "icon": ["icons/icon.ico", "icons/icon.png"]
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDkxQURCQjA2OUNFOTBFRTMKUldUakR1bWNCcnV0a2ZpbGQ4RXRLNnhGcCtWSVRqZC9pdlk4aWhGK2pZSkVMRDA1ZXF6RWhrcW8K",
+      "endpoints": ["https://github.com/YOUR_GITHUB_USER/rl-search/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
   }
 }

@@ -113,3 +113,6 @@ button:focus-visible, #settings input:focus-visible, #settings textarea:focus-vi
 @media (prefers-reduced-transparency: reduce) {
   #menu { backdrop-filter: none; }
 }
+#settings .hint { margin: 4px 0; color: var(--dim); }
+#settings .notes { margin: 6px 0; padding: 8px 10px; background: var(--chip); border-radius: 6px; white-space: pre-wrap; font: inherit; max-height: 140px; overflow-y: auto; }
+#settings .notes:empty { display: none; }

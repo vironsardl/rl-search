@@ -366,8 +366,10 @@ function input(type, name, value) {
   return node;
 }
 
+let pendingUpdate = null;
+
 async function openSettings() {
-  const [s, status] = await Promise.all([invoke('get_settings'), invoke('status')]);
+  const [s, status, version] = await Promise.all([invoke('get_settings'), invoke('status'), invoke('app_version')]);
   const categories = el('div', 'grid');
   categories.append(...CATEGORIES.map(([id, label]) => field(label, input('checkbox', `cat-${id}`, !s.disabled.includes(id)))));
 
@@ -386,6 +388,30 @@ async function openSettings() {
     b.onclick = action;
     return b;
   };
+  const updateLine = el('p', 'hint');
+  const updateNotes = el('pre', 'notes');
+  const updateButton = button('Check for updates', null);
+  const showUpdate = (u) => {
+    pendingUpdate = u;
+    updateLine.textContent = `Version ${version} · ${u ? `${u.version} is available` : 'up to date'}`;
+    updateNotes.textContent = u ? u.notes : '';
+    updateButton.textContent = u ? 'Update and restart' : 'Check for updates';
+  };
+  updateButton.onclick = async () => {
+    updateButton.disabled = true;
+    try {
+      if (pendingUpdate) {
+        say('Downloading the update, the app will restart');
+        await invoke('install_update');
+      } else {
+        showUpdate(await invoke('check_update'));
+      }
+    } catch (e) {
+      say(`Update failed: ${e}`);
+    }
+    updateButton.disabled = false;
+  };
+  showUpdate(pendingUpdate);
   const clear = (what, message) => async () => { await invoke('clear_data', { what }); say(message); };
   const buttons = el('div', 'buttons');
   buttons.append(
@@ -410,6 +436,9 @@ async function openSettings() {
     field('Shortcut (for example Alt+Space)', input('text', 'hotkey', s.hotkey), true),
     field('Start with Windows', input('checkbox', 'autostart', s.autostart)),
     field('Download currency rates', input('checkbox', 'currency_online', s.currency_online)),
+    el('h2', '', 'Updates'),
+    field('Check for new versions automatically', input('checkbox', 'auto_update', s.auto_update)),
+    updateLine, updateNotes, updateButton,
     buttons,
   );
   closePreview();
@@ -432,6 +461,7 @@ async function saveSettings() {
     clipboard_excluded_apps: lines('clipboard_excluded_apps'),
     autostart: f.autostart.checked,
     currency_online: f.currency_online.checked,
+    auto_update: f.auto_update.checked,
   };
   try {
     say(await invoke('save_settings', { settings }));
@@ -587,6 +617,7 @@ listen('shown', () => {
 addEventListener('keydown', (e) => { if (e.altKey && e.code === 'Space') e.preventDefault(); }, true);
 listen('notice', (e) => { notice = e.payload; say(notice); });
 listen('open-settings', openSettings);
+listen('update-available', (e) => { pendingUpdate = e.payload; say(`Version ${e.payload.version} is available. Open Settings to update.`); });
 
 setMode('all');
 
