@@ -82,7 +82,7 @@ Text inside images (OCR), searching another app's menus, mail, calendar and cont
 2. `git tag vx.y.z && git push --tags`. The workflow builds the installer, signs it and publishes the release with `latest.json`.
 3. Installed copies find it within a day, or at once from Settings, Updates.
 
-One-time setup: add the repository secrets `TAURI_SIGNING_PRIVATE_KEY` (contents of the private key file made by `npx @tauri-apps/cli@2 signer generate`) and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (empty if none). Keep a backup of that key: without it, installed copies cannot update.
+One-time setup: add the repository secret `TAURI_SIGNING_PRIVATE_KEY` (contents of the private key file made by `npx @tauri-apps/cli@2 signer generate --ci -p ""`, a key with no password). Keep a backup of that key: without it, installed copies cannot update.
 
 ## License
 
