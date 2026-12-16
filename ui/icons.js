@@ -27,6 +27,7 @@ const ICONS = {
   power: '<path d="M12 3v9M7 6a8 8 0 1 0 10 0"/>',
   puzzle: '<path d="M4 8h5a2.5 2.5 0 1 1 5 0h4v4a2.5 2.5 0 1 1 0 5v3H4z"/>',
   restart: '<path d="M19 12a7 7 0 1 1-2-5M19 3v5h-5"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
   signout: '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>',
   timer: '<circle cx="12" cy="14" r="7"/><path d="M12 14v-4M10 3h4M12 3v4"/>',
   translate: '<path d="M3 6h10M8 4v2M11 6c-1 5-4 8-8 9M5 9c1 3 4 5 7 6M12 21l4.5-10L21 21M14 18h5"/>',

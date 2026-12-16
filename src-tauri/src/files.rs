@@ -219,14 +219,16 @@ impl Index {
         if !self.current(generation) {
             return;
         }
+        let mut old = None;
         if let Ok(mut entries) = self.entries.write() {
             if live {
                 entries.extend(batch);
             } else {
                 fresh.extend(batch);
-                *entries = fresh;
+                old = Some(std::mem::replace(&mut *entries, fresh));
             }
         }
+        drop(old);
         self.scanning.store(false, Ordering::SeqCst);
     }
 
@@ -327,7 +329,7 @@ pub fn start(index: Arc<Index>, options: Options) {
             let mut changed = HashSet::new();
             match rx.recv_timeout(Duration::from_millis(500)) {
                 Ok(first) => {
-                    std::thread::sleep(Duration::from_millis(200));
+                    std::thread::sleep(Duration::from_secs(1));
                     for event in std::iter::once(first).chain(rx.try_iter()) {
                         match event {
                             Ok(event) => {

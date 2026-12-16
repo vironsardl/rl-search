@@ -182,6 +182,10 @@ fn autostart_command(exe: &std::path::Path) -> String {
 
 fn set_autostart(on: bool) -> Result<(), String> {
     use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    // A test build must not replace the installed app's startup entry.
+    if cfg!(debug_assertions) {
+        return Ok(());
+    }
     let (key, _) = RegKey::predef(HKEY_CURRENT_USER)
         .create_subkey(r"Software\Microsoft\Windows\CurrentVersion\Run")
         .map_err(|e| e.to_string())?;
@@ -522,7 +526,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     }
     // Login start: search from the saved index now, rescan a little later.
     let hidden = std::env::args().any(|a| a == "--hidden");
-    start_indexer(&core, &settings, core.sources.snapshot.clone(), std::time::Duration::from_secs(if hidden { 8 } else { 0 }));
+    start_indexer(&core, &settings, core.sources.snapshot.clone(), std::time::Duration::from_secs(if hidden { 45 } else { 0 }));
     reload_apps(&core);
     refresh_rates(&core);
     clipboard::start(store, data.join("clipboard"));
@@ -590,7 +594,19 @@ async fn check_update(app: AppHandle) -> Result<Option<UpdateInfo>, String> {
 #[tauri::command]
 async fn install_update(app: AppHandle) -> Result<(), String> {
     let update = find_update(&app).await?.ok_or("Already up to date")?;
-    update.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+    let page = app.clone();
+    let (mut received, mut sent) = (0u64, None);
+    let on_chunk = move |chunk: usize, total: Option<u64>| {
+        received += chunk as u64;
+        // `None` when the server does not say how big the file is.
+        let percent = total.filter(|t| *t > 0).map(|t| (received * 100 / t).min(100));
+        // Chunks are small, so only tell the page when the number changes.
+        if sent != Some(percent) {
+            sent = Some(percent);
+            let _ = page.emit("update-progress", percent);
+        }
+    };
+    update.download_and_install(on_chunk, || {}).await.map_err(|e| e.to_string())?;
     app.restart()
 }
 

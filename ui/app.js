@@ -61,16 +61,20 @@ function hint() {
 
 let lastHeight = 0;
 function fit() {
-  let height = 64;
+  let panel = 0;
   if (!settingsForm.hidden) {
-    height = 560;
+    panel = 486;
   } else if (!body.hidden) {
-    const rows = [...list.children].reduce((sum, li) => sum + li.offsetHeight, 0) + 17;
-    height += previewOpen ? 430 : Math.min(rows, 430);
-    if (!footer.hidden) height += footer.offsetHeight;
+    // Stops at the tallest the list can be: the clipboard list can hold hundreds of rows.
+    let rows = 17;
+    for (let i = 0; i < list.children.length && rows < 430; i++) rows += list.children[i].offsetHeight;
+    panel = previewOpen ? 430 : Math.min(rows, 430);
+    if (!footer.hidden) panel += footer.offsetHeight;
   } else if (!footer.hidden) {
-    height += footer.offsetHeight;
+    panel = footer.offsetHeight;
   }
+  // The search field, then the panel below it with a gap and its border.
+  const height = panel ? 64 + 8 + panel + 3 : 64;
   if (height !== lastHeight) {
     lastHeight = height;
     invoke('resize', { height, zoom: devicePixelRatio });
@@ -148,8 +152,25 @@ function select(index) {
   fit();
 }
 
-async function refresh() {
-  const mine = ++sequence;
+// One search runs at a time. Keys typed meanwhile are answered by one more search for the latest
+// text, so a slow PC never works through a queue of out of date searches.
+let searching = null;
+let searchAgain = false;
+function refresh() {
+  sequence++;
+  if (searching) { searchAgain = true; return searching; }
+  searching = (async () => {
+    try {
+      do { searchAgain = false; await search(); } while (searchAgain);
+    } finally {
+      searching = null;
+    }
+  })();
+  return searching;
+}
+
+async function search() {
+  const mine = sequence;
   clearTimeout(contentTimer);
   const query = queryText();
   const found = await invoke('search', { query, mode, scope: scope?.path ?? null });
@@ -191,7 +212,6 @@ function setMode(next) {
   closeSettings();
   updateChip();
   document.querySelectorAll('#modes button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
-  $('modes').classList.toggle('active', mode !== 'all');
   refresh();
   q.focus();
 }
@@ -345,33 +365,77 @@ async function recall() {
 
 /* ---------- settings ---------- */
 
+// [id, label, icon, tile colour]
 const CATEGORIES = [
-  ['apps', 'Applications'], ['files', 'Files'], ['folders', 'Folders'], ['content', 'Text inside files'],
-  ['settings', 'Windows Settings'], ['actions', 'Actions'], ['clipboard', 'Clipboard'], ['web', 'Web search'],
+  ['apps', 'Applications', 'app', 'blue'], ['files', 'Files', 'file', 'indigo'], ['folders', 'Folders', 'folder', 'teal'],
+  ['content', 'Text inside files', 'note', 'purple'], ['settings', 'Windows Settings', 'gear', 'gray'],
+  ['actions', 'Actions', 'bolt', 'orange'], ['clipboard', 'Clipboard', 'clipboard', 'pink'], ['web', 'Web search', 'globe', 'green'],
 ];
-
-function field(label, input, block) {
-  const wrap = el('label', block ? 'block' : '');
-  if (block) wrap.append(el('span', '', label), input);
-  else wrap.append(input, el('span', '', label));
-  return wrap;
-}
 
 function input(type, name, value) {
   const node = el(type === 'textarea' ? 'textarea' : 'input');
   if (type !== 'textarea') node.type = type;
   node.name = name;
-  if (type === 'checkbox') node.checked = value;
+  if (type === 'checkbox') { node.checked = value; node.setAttribute('role', 'switch'); }
   else node.value = value;
   return node;
 }
 
+function tile(icon, colour) {
+  const node = el('span', `tile ${colour}`);
+  node.append(svgIcon(icon));
+  return node;
+}
+
+/* One line of a grouped card: optional icon, label with an optional explanation, and the control. */
+function setting(label, control, { detail, icon, block } = {}) {
+  const wrap = el(control.matches('button') ? 'div' : 'label', block ? 'row block' : 'row');
+  const words = el('span', 'words');
+  words.append(el('span', '', label));
+  if (detail) words.append(el('span', 'detail', detail));
+  if (icon) wrap.append(tile(...icon));
+  wrap.append(words, control);
+  return wrap;
+}
+
+function group(title, ...rows) {
+  const node = el('section', 'group');
+  if (title) node.append(el('h3', '', title));
+  const card = el('div', 'card');
+  card.append(...rows);
+  node.append(card);
+  return node;
+}
+
+function button(label, action) {
+  const b = el('button', 'push', label);
+  b.type = 'button';
+  b.onclick = action;
+  return b;
+}
+
+/* Clearing cannot be undone, so the first click only asks. */
+function clearButton(what, done) {
+  const b = button('Clear…', async () => {
+    if (b.textContent !== 'Confirm') { b.textContent = 'Confirm'; return; }
+    await invoke('clear_data', { what });
+    b.textContent = 'Clear…';
+    say(done);
+  });
+  b.onblur = () => { b.textContent = 'Clear…'; };
+  return b;
+}
+
 let pendingUpdate = null;
+let section = 'general';  // the last section opened
+let unsaved = false;      // a text field was typed in and not yet saved
+let download;             // undefined: none running; null: size unknown; otherwise percent done
+let showDownload = () => {};
+listen('update-progress', (e) => { download = e.payload; showDownload(); });
 
 async function openSettings() {
+  if (!settingsForm.hidden) return;
   const [s, status, version] = await Promise.all([invoke('get_settings'), invoke('status'), invoke('app_version')]);
-  const categories = el('div', 'grid');
-  categories.append(...CATEGORIES.map(([id, label]) => field(label, input('checkbox', `cat-${id}`, !s.disabled.includes(id)))));
 
   const expiry = el('select');
   expiry.name = 'clipboard_minutes';
@@ -382,65 +446,134 @@ async function openSettings() {
     expiry.append(option);
   }
 
-  const button = (label, action, className) => {
-    const b = el('button', className, label);
-    b.type = 'button';
-    b.onclick = action;
-    return b;
-  };
-  const updateLine = el('p', 'hint');
+  const updateLine = el('span', 'words');
   const updateNotes = el('pre', 'notes');
-  const updateButton = button('Check for updates', null);
+  const updateBar = el('progress');
+  updateBar.max = 100;
+  updateBar.setAttribute('aria-label', 'Download progress');
+  const updateButton = button('Check now', null);
   const showUpdate = (u) => {
     pendingUpdate = u;
-    updateLine.textContent = `Version ${version} · ${u ? `${u.version} is available` : 'up to date'}`;
+    updateLine.replaceChildren(el('span', '', `Version ${version}`), el('span', 'detail', u ? `${u.version} is available` : 'Up to date'));
     updateNotes.textContent = u ? u.notes : '';
-    updateButton.textContent = u ? 'Update and restart' : 'Check for updates';
+    updateButton.textContent = u ? 'Update and restart' : 'Check now';
+  };
+  // Also used when Settings is opened again while a download is still running.
+  showDownload = () => {
+    const running = download !== undefined;
+    updateBar.hidden = !running;
+    updateButton.disabled = running;
+    if (!running) return;
+    if (download === null) updateBar.removeAttribute('value');
+    else updateBar.value = download;
+    const text = download === 100 ? 'Installing, the app will restart' : `Downloading… ${download === null ? '' : `${download}%`}`;
+    updateLine.lastChild.textContent = text;
   };
   updateButton.onclick = async () => {
     updateButton.disabled = true;
     try {
       if (pendingUpdate) {
-        say('Downloading the update, the app will restart');
+        download = null;
+        showDownload();
         await invoke('install_update');
       } else {
         showUpdate(await invoke('check_update'));
       }
     } catch (e) {
       say(`Update failed: ${e}`);
+      download = undefined;
+      showUpdate(pendingUpdate);
+      showDownload();
+      return;
     }
-    updateButton.disabled = false;
+    if (download === undefined) updateButton.disabled = false;
   };
   showUpdate(pendingUpdate);
-  const clear = (what, message) => async () => { await invoke('clear_data', { what }); say(message); };
-  const buttons = el('div', 'buttons');
-  buttons.append(
-    button('Save', saveSettings, 'primary'),
-    button('Clear search history', clear('history', 'Search history cleared')),
-    button('Reset quick keys', clear('quickkeys', 'Quick keys removed')),
-    button('Clear clipboard history', clear('clipboard', 'Clipboard history cleared')),
-    button('Open plugins folder', () => invoke('open_plugins_folder')),
-  );
+  showDownload();
+  const versionRow = el('div', 'row');
+  versionRow.append(updateLine, updateButton);
 
-  settingsForm.replaceChildren(
-    el('h2', '', 'Results'), categories,
-    el('h2', '', 'Files'),
-    field(`Folders to index, one per line. Empty means: ${status.default_roots.join(', ')}`, input('textarea', 'roots', s.roots.join('\n')), true),
-    field('Folders to leave out, one per line', input('textarea', 'excluded', s.excluded.join('\n')), true),
-    field('Include hidden files, app data and tool folders (listed after your own files)', input('checkbox', 'include_hidden', s.include_hidden)),
-    el('h2', '', 'Clipboard'),
-    field('Save clipboard history', input('checkbox', 'clipboard_enabled', s.clipboard_enabled)),
-    field('Keep for', expiry, true),
-    field('Never save copies from these programs, one per line', input('textarea', 'clipboard_excluded_apps', s.clipboard_excluded_apps.join('\n')), true),
-    el('h2', '', 'General'),
-    field('Shortcut (for example Alt+Space)', input('text', 'hotkey', s.hotkey), true),
-    field('Start with Windows', input('checkbox', 'autostart', s.autostart)),
-    field('Download currency rates', input('checkbox', 'currency_online', s.currency_online)),
-    el('h2', '', 'Updates'),
-    field('Check for new versions automatically', input('checkbox', 'auto_update', s.auto_update)),
-    updateLine, updateNotes, updateButton,
-    buttons,
-  );
+  // [id, label, icon, tile colour, groups]
+  const sections = [
+    ['general', 'General', 'gear', 'gray', [
+      group('',
+        setting('Shortcut', input('text', 'hotkey', s.hotkey), { detail: 'For example Alt+Space' }),
+        setting('Start with Windows', input('checkbox', 'autostart', s.autostart)),
+        setting('Download currency rates', input('checkbox', 'currency_online', s.currency_online), { detail: 'Goes online for conversions' })),
+      group('Plugins', setting('Plugins folder', button('Open', () => invoke('open_plugins_folder')))),
+    ]],
+    ['results', 'Results', 'search', 'blue', [
+      group('Show in results', ...CATEGORIES.map(([id, label, icon, colour]) =>
+        setting(label, input('checkbox', `cat-${id}`, !s.disabled.includes(id)), { icon: [icon, colour] }))),
+    ]],
+    ['files', 'Files', 'folder', 'teal', [
+      group('Locations',
+        setting('Folders to index', input('textarea', 'roots', s.roots.join('\n')), { block: true, detail: `One per line. Empty means ${status.default_roots.join(', ')}` }),
+        setting('Folders to leave out', input('textarea', 'excluded', s.excluded.join('\n')), { block: true, detail: 'One per line' })),
+      group('', setting('Include hidden files', input('checkbox', 'include_hidden', s.include_hidden), { detail: 'Also app data and tool folders, listed after your own files' })),
+    ]],
+    ['clipboard', 'Clipboard', 'clipboard', 'orange', [
+      group('',
+        setting('Save clipboard history', input('checkbox', 'clipboard_enabled', s.clipboard_enabled), { detail: 'Stored on this PC' }),
+        setting('Keep for', expiry),
+        setting('Never save copies from', input('textarea', 'clipboard_excluded_apps', s.clipboard_excluded_apps.join('\n')), { block: true, detail: 'One program per line' })),
+    ]],
+    ['privacy', 'Privacy', 'lock', 'indigo', [
+      group('Stored on this PC',
+        setting('Search history', clearButton('history', 'Search history cleared')),
+        setting('Quick keys', clearButton('quickkeys', 'Quick keys removed')),
+        setting('Clipboard history', clearButton('clipboard', 'Clipboard history cleared'))),
+    ]],
+    ['updates', 'Updates', 'restart', 'green', [
+      group('',
+        versionRow,
+        updateBar,
+        setting('Check automatically', input('checkbox', 'auto_update', s.auto_update))),
+      updateNotes,
+    ]],
+  ];
+
+  const sidebar = el('nav', 'sidebar');
+  sidebar.setAttribute('role', 'tablist');
+  sidebar.setAttribute('aria-orientation', 'vertical');
+  const panes = el('div', 'panes');
+  const tabs = sections.map(([id, label, icon, colour, groups]) => {
+    const tab = el('button', 'tab');
+    tab.type = 'button';
+    tab.id = `tab-${id}`;
+    tab.setAttribute('role', 'tab');
+    tab.append(tile(icon, colour), el('span', '', label));
+    const pane = el('div', 'pane');
+    pane.setAttribute('role', 'tabpanel');
+    pane.setAttribute('aria-labelledby', tab.id);
+    pane.append(el('h2', '', label), ...groups);
+    sidebar.append(tab);
+    panes.append(pane);
+    tab.onclick = () => {
+      section = id;
+      tabs.forEach(([other, t, p]) => {
+        t.setAttribute('aria-selected', other === id);
+        t.tabIndex = other === id ? 0 : -1;
+        p.hidden = other !== id;
+      });
+      panes.scrollTop = 0;
+    };
+    return [id, tab, pane];
+  });
+  sidebar.onkeydown = (e) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const at = tabs.findIndex(([id]) => id === section);
+    const [, next] = tabs[(at + (e.key === 'ArrowDown' ? 1 : tabs.length - 1)) % tabs.length];
+    next.click();
+    next.focus();
+  };
+
+  settingsForm.replaceChildren(sidebar, panes);
+  tabs.find(([id]) => id === section)[1].click();
+  // A search still running must not bring the result list back over Settings.
+  sequence++;
+  clearTimeout(contentTimer);
   closePreview();
   body.hidden = true;
   settingsForm.hidden = false;
@@ -448,6 +581,7 @@ async function openSettings() {
 }
 
 async function saveSettings() {
+  unsaved = false;
   const f = settingsForm.elements;
   const lines = (name) => f[name].value.split('\n').map((l) => l.trim()).filter(Boolean);
   const settings = {
@@ -464,14 +598,21 @@ async function saveSettings() {
     auto_update: f.auto_update.checked,
   };
   try {
-    say(await invoke('save_settings', { settings }));
+    const note = await invoke('save_settings', { settings });
+    if (!settingsForm.hidden) say(note);
   } catch (e) {
     say(String(e));
   }
 }
 
+// Changes apply at once. A text field reports a change when it is left, so closing saves what is pending.
+settingsForm.addEventListener('input', () => { unsaved = true; });
+settingsForm.addEventListener('change', saveSettings);
+settingsForm.addEventListener('submit', (e) => e.preventDefault());
+
 function closeSettings() {
   if (settingsForm.hidden) return false;
+  if (unsaved) saveSettings();
   settingsForm.hidden = true;
   say('');
   return true;
@@ -482,7 +623,7 @@ function closeSettings() {
 function escape() {
   if (!menu.hidden) menu.hidden = true;
   else if (quickFor) finishQuickKey(false);
-  else if (closeSettings()) refresh();
+  else if (closeSettings()) { refresh(); q.focus(); }
   else if (previewOpen) closePreview();
   else if (q.value) { q.value = ''; historyAt = -1; refresh(); }
   else if (scope || kindFilter || mode !== 'all') setMode('all');
@@ -491,7 +632,6 @@ function escape() {
 
 addEventListener('keydown', (e) => {
   notice = '';
-  document.body.classList.remove('mouse');
   if (e.isComposing) return;
   if (e.key === 'Escape') { e.preventDefault(); return escape(); }
   if (e.ctrlKey && e.key === ',') { e.preventDefault(); return openSettings(); }
@@ -584,10 +724,11 @@ q.addEventListener('input', () => {
   refresh();
 });
 
-addEventListener('mousemove', (e) => {
-  if (e.movementX || e.movementY) document.body.classList.add('mouse');
+addEventListener('mousedown', (e) => {
+  if (!menu.contains(e.target)) menu.hidden = true;
+  // The clear gaps around the circles look like outside the window, so a click there closes it.
+  if ([document.documentElement, document.body, $('bar'), $('modes')].includes(e.target)) invoke('hide');
 });
-addEventListener('mousedown', (e) => { if (!menu.contains(e.target)) menu.hidden = true; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 document.querySelectorAll('#modes button').forEach((b) => {
   b.onclick = () => setMode(mode === b.dataset.mode ? 'all' : b.dataset.mode);

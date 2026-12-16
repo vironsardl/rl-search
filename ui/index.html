@@ -6,23 +6,27 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header id="bar" data-tauri-drag-region>
-    <svg id="glass" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
-    <span id="chip" hidden></span>
-    <input id="q" type="text" placeholder="Spotlight Search" spellcheck="false" autocomplete="off" aria-label="Search">
+  <header id="bar">
+    <div id="field" data-tauri-drag-region>
+      <svg id="glass" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg>
+      <span id="chip" hidden></span>
+      <input id="q" type="text" placeholder="Spotlight Search" spellcheck="false" autocomplete="off" aria-label="Search">
+    </div>
     <nav id="modes">
-      <button data-mode="apps" title="Applications (Ctrl+1)" aria-label="Applications (Ctrl+1)" data-icon="app"></button>
-      <button data-mode="files" title="Files (Ctrl+2)" aria-label="Files (Ctrl+2)" data-icon="folder"></button>
-      <button data-mode="actions" title="Actions (Ctrl+3)" aria-label="Actions (Ctrl+3)" data-icon="bolt"></button>
-      <button data-mode="clipboard" title="Clipboard (Ctrl+4)" aria-label="Clipboard (Ctrl+4)" data-icon="clipboard"></button>
+      <button class="blue" data-mode="apps" title="Applications (Ctrl+1)" aria-label="Applications (Ctrl+1)" data-icon="app"></button>
+      <button class="teal" data-mode="files" title="Files (Ctrl+2)" aria-label="Files (Ctrl+2)" data-icon="folder"></button>
+      <button class="orange" data-mode="actions" title="Actions (Ctrl+3)" aria-label="Actions (Ctrl+3)" data-icon="bolt"></button>
+      <button class="pink" data-mode="clipboard" title="Clipboard (Ctrl+4)" aria-label="Clipboard (Ctrl+4)" data-icon="clipboard"></button>
     </nav>
   </header>
+  <div id="panel">
   <main id="body" hidden>
     <ul id="list" role="listbox"></ul>
     <aside id="preview" hidden></aside>
   </main>
   <form id="settings" hidden></form>
   <footer id="footer" hidden></footer>
+  </div>
   <div id="menu" hidden></div>
   <script src="icons.js"></script>
   <script src="app.js"></script>

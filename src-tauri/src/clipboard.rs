@@ -121,17 +121,17 @@ pub fn start(store: Arc<Store>, images: PathBuf) {
         let mut ticks = 0u32;
         loop {
             std::thread::sleep(Duration::from_millis(400));
-            let settings = store.settings();
             let current = unsafe { GetClipboardSequenceNumber() };
             if current != last {
                 last = current;
-                if settings.clipboard_enabled {
+                // Read only when needed: this loop runs all day.
+                if store.settings().clipboard_enabled {
                     capture(&store, &images);
                 }
             }
             ticks += 1;
             if ticks.is_multiple_of(150) {
-                store.expire_clips(settings.clipboard_minutes);
+                store.expire_clips(store.settings().clipboard_minutes);
             }
         }
     });

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2
+
+- New look: the search field and four coloured buttons for Applications, Files, Actions and Clipboard are separate, and results open in their own panel.
+- Settings are redesigned with sections and coloured icons. Changes apply at once, and clearing data asks first.
+- Downloading an update shows a progress bar.
+- Lighter on older PCs: searches no longer queue up while you type, there is less background work, and the file rescan after sign-in starts later.
+
 ## 0.1.1
 
 - Alt+Space now focuses the search field, so you can type without clicking.
