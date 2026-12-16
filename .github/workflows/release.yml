@@ -33,7 +33,7 @@ jobs:
         with:
           projectPath: src-tauri
           tagName: ${{ github.ref_name }}
-          releaseName: rl_search ${{ github.ref_name }}
+          releaseName: rl_search ${{ github.ref_name }} (beta)
           releaseBody: ${{ steps.notes.outputs.body }}
           releaseDraft: false
           includeUpdaterJson: true

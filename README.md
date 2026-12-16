@@ -2,6 +2,8 @@
 
 Spotlight-style search for Windows, written in Rust with Tauri 2. See `PLAN.md` for the feature comparison with macOS.
 
+**Beta:** rl_search is still being tested. Expect bugs and changes between versions.
+
 ## Install
 
 1. Download `rl_search_x.y.z_x64-setup.exe` from the [latest release](https://github.com/vironsardl/rl-search/releases/latest).

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.3
+
+- Settings, Updates shows what is new right under the version, so you can read it before you update.
+- rl_search is now labelled beta while it is still being tested.
+
 ## 0.1.2
 
 - New look: the search field and four coloured buttons for Applications, Files, Actions and Clipboard are separate, and results open in their own panel.

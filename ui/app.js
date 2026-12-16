@@ -447,15 +447,20 @@ async function openSettings() {
   }
 
   const updateLine = el('span', 'words');
-  const updateNotes = el('pre', 'notes');
+  const updateNotes = el('div', 'row block notes');
   const updateBar = el('progress');
   updateBar.max = 100;
   updateBar.setAttribute('aria-label', 'Download progress');
   const updateButton = button('Check now', null);
   const showUpdate = (u) => {
     pendingUpdate = u;
-    updateLine.replaceChildren(el('span', '', `Version ${version}`), el('span', 'detail', u ? `${u.version} is available` : 'Up to date'));
-    updateNotes.textContent = u ? u.notes : '';
+    updateLine.replaceChildren(el('span', '', `Version ${version} (beta)`), el('span', 'detail', u ? `${u.version} is available` : 'Up to date'));
+    // The release notes, so people can read what changes before they update.
+    const lines = (u?.notes || '').split('\n').map((line) => line.trim()).filter(Boolean);
+    const list = el('ul');
+    list.append(...lines.map((line) => el('li', '', line.replace(/^[-*]\s+/, ''))));
+    updateNotes.hidden = !lines.length;
+    updateNotes.replaceChildren(...(lines.length ? [el('span', '', `What’s new in ${u.version}`), list] : []));
     updateButton.textContent = u ? 'Update and restart' : 'Check now';
   };
   // Also used when Settings is opened again while a download is still running.
@@ -528,8 +533,8 @@ async function openSettings() {
       group('',
         versionRow,
         updateBar,
+        updateNotes,
         setting('Check automatically', input('checkbox', 'auto_update', s.auto_update))),
-      updateNotes,
     ]],
   ];
 
