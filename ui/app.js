@@ -608,10 +608,12 @@ function resetView() {
 const veil = (on) => { document.documentElement.style.visibility = on ? 'hidden' : ''; };
 addEventListener('blur', () => setTimeout(() => { if (!document.hasFocus()) { veil(true); resetView(); } }, 50));
 document.addEventListener('visibilitychange', () => { if (document.hidden) { veil(true); resetView(); } });
+// A hidden element cannot take focus, so the field is focused again once the page is visible.
+const unveil = () => { veil(false); if (settingsForm.hidden) q.focus(); };
 listen('shown', () => {
   resetView();
-  requestAnimationFrame(() => veil(false));
-  setTimeout(() => veil(false), 120);
+  requestAnimationFrame(unveil);
+  setTimeout(unveil, 120);
 });
 // Stop Windows from opening its Alt+Space window menu on top of the bar.
 addEventListener('keydown', (e) => { if (e.altKey && e.code === 'Space') e.preventDefault(); }, true);
